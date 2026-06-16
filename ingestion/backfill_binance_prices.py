@@ -7,7 +7,6 @@ import psycopg2
 import requests
 from psycopg2.extras import RealDictCursor
 
-
 BINANCE_KLINES_URL = os.getenv(
     "BINANCE_KLINES_URL",
     "https://api.binance.com/api/v3/klines",

@@ -8,7 +8,6 @@ import psycopg2
 import streamlit as st
 from plotly.subplots import make_subplots
 
-
 st.set_page_config(
     page_title="Crypto Price Dashboard",
     page_icon="📈",
@@ -471,7 +470,7 @@ def candlestick_fig(coin_df: pd.DataFrame, theme: dict, label: str):
 
     vol_colors = [
         up if (pd.notna(c) and pd.notna(o) and c >= o) else down
-        for o, c in zip(coin_df["open_price"], coin_df["close_price"])
+        for o, c in zip(coin_df["open_price"], coin_df["close_price"], strict=False)
     ]
 
     fig = make_subplots(
