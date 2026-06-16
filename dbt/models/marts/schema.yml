@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: mart_coin_metrics
+    description: Coin-level hourly metrics used by the Streamlit dashboard.
+    columns:
+      - name: symbol
+        tests:
+          - not_null
+
+      - name: open_hour
+        tests:
+          - not_null
+
+      - name: close_price
+        tests:
+          - not_null
+
+      - name: volume
+        tests:
+          - not_null
+
+      - name: volume_rank
+        tests:
+          - not_null
+  - name: mart_anomalies
+    description: Volume spike anomaly flags based on recent historical hourly volume.
+    columns:
+      - name: symbol
+        tests:
+          - not_null
+
+      - name: open_hour
+        tests:
+          - not_null
+
+      - name: volume
+        tests:
+          - not_null
+
+      - name: is_volume_spike
+        tests:
+          - not_null

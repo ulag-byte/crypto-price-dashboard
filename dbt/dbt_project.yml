@@ -1,0 +1,19 @@
+name: crypto_price_dashboard
+version: "1.0.0"
+config-version: 2
+
+profile: crypto_price_dashboard
+
+model-paths: ["models"]
+
+models:
+  crypto_price_dashboard:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

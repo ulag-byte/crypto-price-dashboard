@@ -1,0 +1,12 @@
+crypto_price_dashboard:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: postgres
+      user: crypto_user
+      password: crypto_password
+      port: 5432
+      dbname: crypto_prices
+      schema: public
+      threads: 4

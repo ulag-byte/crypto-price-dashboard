@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: stg_prices
+    description: Cleaned staging model for raw Binance OHLCV candles.
+    columns:
+      - name: raw_price_id
+        tests:
+          - not_null
+          - unique
+
+      - name: symbol
+        tests:
+          - not_null
+
+      - name: interval
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["15m"]
+
+      - name: open_time
+        tests:
+          - not_null
+
+      - name: close_time
+        tests:
+          - not_null
+
+      - name: open_price
+        tests:
+          - not_null
+          - is_positive
+
+      - name: high_price
+        tests:
+          - not_null
+          - is_positive
+
+      - name: low_price
+        tests:
+          - not_null
+          - is_positive
+
+      - name: close_price
+        tests:
+          - not_null
+          - is_positive
+
+      - name: volume
+        tests:
+          - not_null
+          - is_non_negative
+
+      - name: data_source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["binance"]
+
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - symbol
+            - interval
+            - open_time

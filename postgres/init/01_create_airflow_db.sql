@@ -1,0 +1,1 @@
+CREATE DATABASE airflow OWNER crypto_user;
