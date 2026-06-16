@@ -5,6 +5,8 @@ config-version: 2
 profile: crypto_price_dashboard
 
 model-paths: ["models"]
+seed-paths: ["seeds"]
+
 
 models:
   crypto_price_dashboard:
@@ -17,3 +19,7 @@ models:
     marts:
       +schema: marts
       +materialized: table
+
+seeds:
+  crypto_price_dashboard:
+    +schema: seeds

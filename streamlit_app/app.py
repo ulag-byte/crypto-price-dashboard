@@ -550,6 +550,8 @@ def load_coin_metrics():
     query = """
         SELECT
             symbol,
+            coin_name,
+            coingecko_id,
             open_hour,
             open_price,
             high_price,
@@ -561,7 +563,15 @@ def load_coin_metrics():
             quote_asset_volume,
             number_of_trades,
             volume_rank,
-            candle_count
+            candle_count,
+            coingecko_market_cap_rank,
+            circulating_supply,
+            total_supply,
+            max_supply,
+            ath,
+            coingecko_last_updated,
+            computed_market_cap,
+            computed_market_cap_rank
         FROM public_marts.mart_coin_metrics
         ORDER BY open_hour DESC, symbol;
     """
@@ -677,6 +687,8 @@ latest_run = runs_df.head(1)
 
 latest_candle_time = metrics_df["open_hour"].max()
 coin_count = metrics_df["symbol"].nunique()
+latest_per_coin = metrics_df.sort_values("open_hour").groupby("symbol", as_index=False).tail(1)
+total_market_cap = latest_per_coin["computed_market_cap"].sum()
 
 # Rolling 24h aggregates (per coin + global)
 window_24h = latest_candle_time - pd.Timedelta(hours=23)
@@ -713,8 +725,8 @@ st.markdown(
             <div class="kpi-value kpi-accent">{coin_count}</div>
         </div>
         <div class="kpi-card">
-            <div class="kpi-label">💵 24h Volume</div>
-            <div class="kpi-value">{fmt_compact(total_vol_24h)}</div>
+            <div class="kpi-label">💵 Market Cap</div>
+            <div class="kpi-value">{fmt_compact(total_market_cap)}</div>
         </div>
         <div class="kpi-card">
             <div class="kpi-label">🔁 24h Trades</div>
@@ -791,9 +803,6 @@ else:
 # ---------------------------------------------------------------------------
 st.markdown('<div class="section-head">Market Overview</div>', unsafe_allow_html=True)
 
-latest_per_coin = (
-    metrics_df.sort_values("open_hour").groupby("symbol", as_index=False).tail(1)
-)
 spark_series = (
     metrics_df.sort_values("open_hour")
     .groupby("symbol")["close_price"]
@@ -803,7 +812,7 @@ spark_series = (
 summary = latest_per_coin.merge(agg_24h, on="symbol", how="left")
 summary = summary[summary["symbol"].isin(selected_symbols)].copy()
 summary["spark"] = summary["symbol"].map(spark_series)
-summary = summary.sort_values("vol24", ascending=False).reset_index(drop=True)
+summary = summary.sort_values("computed_market_cap", ascending=False).reset_index(drop=True)
 
 palette = theme["palette"]
 rows_html = ""
@@ -829,7 +838,7 @@ for rank, row in summary.iterrows():
 
     rows_html += f"""
         <tr>
-            <td class="mkt-rank">{rank + 1}</td>
+            <td class="mkt-rank">{fmt_int(row["computed_market_cap_rank"])}</td>
             <td>
                 <div class="coin-cell">
                     <div class="coin-avatar" style="background:{avatar_color};">{base[:4]}</div>
@@ -841,6 +850,7 @@ for rank, row in summary.iterrows():
             </td>
             <td class="price-val">{fmt_price(row["close_price"])}</td>
             <td class="chg {chg_cls}">{arrow} {chg_txt}</td>
+            <td class="num">{fmt_compact(row["computed_market_cap"])}</td>
             <td class="num">{fmt_compact(row["vol24"])}</td>
             <td class="num">{fmt_int(row["trades24"])}</td>
             <td class="spark-cell">{spark}</td>
@@ -856,6 +866,7 @@ table_html = f"""
                     <th class="left">Coin</th>
                     <th>Price</th>
                     <th>24h %</th>
+                    <th>Market Cap</th>
                     <th>24h Volume</th>
                     <th>24h Trades</th>
                     <th>Last 48h</th>

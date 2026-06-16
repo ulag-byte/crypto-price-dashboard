@@ -1,0 +1,6 @@
+symbol,base_asset,coingecko_id,coin_name
+BTCUSDT,BTC,bitcoin,Bitcoin
+ETHUSDT,ETH,ethereum,Ethereum
+SOLUSDT,SOL,solana,Solana
+BNBUSDT,BNB,binancecoin,BNB
+XRPUSDT,XRP,ripple,XRP

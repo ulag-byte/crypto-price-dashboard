@@ -64,3 +64,38 @@ models:
             - symbol
             - interval
             - open_time
+
+  - name: stg_coin_markets
+    description: Cleaned staging model for CoinGecko market metadata.
+    columns:
+      - name: raw_coin_market_id
+        tests:
+          - not_null
+          - unique
+
+      - name: coingecko_id
+        tests:
+          - not_null
+
+      - name: coin_name
+        tests:
+          - not_null
+
+      - name: market_cap_rank
+        tests:
+          - not_null
+
+      - name: circulating_supply
+        tests:
+          - not_null
+          - is_positive
+
+      - name: ingested_at
+        tests:
+          - not_null
+
+      - name: data_source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["coingecko"]

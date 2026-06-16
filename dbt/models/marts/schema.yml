@@ -8,6 +8,10 @@ models:
         tests:
           - not_null
 
+      - name: coin_name
+        tests:
+          - not_null
+
       - name: open_hour
         tests:
           - not_null
@@ -23,6 +27,21 @@ models:
       - name: volume_rank
         tests:
           - not_null
+
+      - name: computed_market_cap
+        tests:
+          - not_null
+          - is_positive
+
+      - name: computed_market_cap_rank
+        tests:
+          - not_null
+
+      - name: circulating_supply
+        tests:
+          - not_null
+          - is_positive
+
   - name: mart_anomalies
     description: Volume spike anomaly flags based on recent historical hourly volume.
     columns:
@@ -41,3 +60,24 @@ models:
       - name: is_volume_spike
         tests:
           - not_null
+  - name: dim_coins
+    description: Latest coin metadata and supply information from CoinGecko joined to Binance symbols.
+    columns:
+      - name: symbol
+        tests:
+          - not_null
+          - unique
+
+      - name: coingecko_id
+        tests:
+          - not_null
+          - unique
+
+      - name: coin_name
+        tests:
+          - not_null
+
+      - name: circulating_supply
+        tests:
+          - not_null
+          - is_positive

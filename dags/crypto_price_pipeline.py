@@ -28,11 +28,6 @@ with DAG(
         bash_command="python /opt/airflow/ingestion/ingest_binance_prices.py",
     )
 
-    # dbt_deps = BashOperator(
-    #     task_id="dbt_deps",
-    #     bash_command="cd /opt/airflow/dbt && dbt deps --profiles-dir . --log-path /tmp/dbt_logs",
-    # )
-
     dbt_run = BashOperator(
         task_id="dbt_run",
         bash_command=(
