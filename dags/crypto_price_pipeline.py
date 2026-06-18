@@ -48,4 +48,9 @@ with DAG(
         ),
     )
 
-    ingest_prices >> dbt_run >> dbt_test
+    check_alerts = BashOperator(
+        task_id="check_alerts",
+        bash_command="python /opt/airflow/alerting/check_alerts.py",
+    )
+
+    ingest_prices >> dbt_run >> dbt_test >> check_alerts

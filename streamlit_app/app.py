@@ -8,6 +8,22 @@ import psycopg2
 import streamlit as st
 from plotly.subplots import make_subplots
 
+# Timezone used to display timestamps. Data is stored in UTC; this only affects
+# what the dashboard shows. Override with the DASHBOARD_TZ env var (IANA name).
+LOCAL_TZ = os.getenv("DASHBOARD_TZ", "Europe/Riga")
+LOCAL_TZ_LABEL = LOCAL_TZ.split("/")[-1].replace("_", " ")
+
+
+def to_local(series):
+    """Convert a UTC (or UTC-assumed) datetime series to local wall-clock time.
+
+    Returns tz-naive local timestamps so Plotly axes, strftime, and Streamlit
+    column formatters all render the local time directly.
+    """
+    parsed = pd.to_datetime(series, utc=True, errors="coerce")
+    return parsed.dt.tz_convert(LOCAL_TZ).dt.tz_localize(None)
+
+
 st.set_page_config(
     page_title="Crypto Price Dashboard",
     page_icon="📈",
@@ -622,6 +638,29 @@ def load_pipeline_runs():
         return pd.read_sql(query, conn)
 
 
+@st.cache_data(ttl=60)
+def load_alerts():
+    query = """
+        SELECT
+            rule_name,
+            symbol,
+            event_time,
+            severity,
+            message,
+            metric_value,
+            threshold_value,
+            source_model,
+            sent_to_webhook,
+            created_at
+        FROM public.alert_log
+        ORDER BY created_at DESC
+        LIMIT 50;
+    """
+
+    with get_connection() as conn:
+        return pd.read_sql(query, conn)
+
+
 # ---------------------------------------------------------------------------
 # Theme selection + CSS injection
 # ---------------------------------------------------------------------------
@@ -672,15 +711,23 @@ with head_right:
 metrics_df = load_coin_metrics()
 anomalies_df = load_anomalies()
 runs_df = load_pipeline_runs()
+alerts_df = load_alerts()
 
 if metrics_df.empty:
     st.warning("No mart data available yet. Run the Airflow pipeline first.")
     st.stop()
 
-metrics_df["open_hour"] = pd.to_datetime(metrics_df["open_hour"])
-anomalies_df["open_hour"] = pd.to_datetime(anomalies_df["open_hour"], errors="coerce")
-runs_df["started_at"] = pd.to_datetime(runs_df["started_at"], errors="coerce")
-runs_df["finished_at"] = pd.to_datetime(runs_df["finished_at"], errors="coerce")
+# UTC-aware copies for correct elapsed-time math (kept independent of display tz).
+runs_finished_utc = pd.to_datetime(runs_df["finished_at"], utc=True, errors="coerce")
+runs_started_utc = pd.to_datetime(runs_df["started_at"], utc=True, errors="coerce")
+
+# Display columns converted to local wall-clock time.
+metrics_df["open_hour"] = to_local(metrics_df["open_hour"])
+anomalies_df["open_hour"] = to_local(anomalies_df["open_hour"])
+runs_df["started_at"] = to_local(runs_df["started_at"])
+runs_df["finished_at"] = to_local(runs_df["finished_at"])
+alerts_df["event_time"] = to_local(alerts_df["event_time"])
+alerts_df["created_at"] = to_local(alerts_df["created_at"])
 
 latest_success = runs_df[runs_df["run_status"] == "success"].head(1)
 latest_run = runs_df.head(1)
@@ -704,13 +751,13 @@ total_trades_24h = agg_24h["trades24"].sum()
 anomaly_count = len(anomalies_df)
 
 if not latest_success.empty:
-    latest_success_time = latest_success.iloc[0]["finished_at"]
-    if pd.isna(latest_success_time):
-        latest_success_time = latest_success.iloc[0]["started_at"]
+    success_idx = latest_success.index[0]
+    latest_success_time_utc = runs_finished_utc.loc[success_idx]
+    if pd.isna(latest_success_time_utc):
+        latest_success_time_utc = runs_started_utc.loc[success_idx]
     now_utc = datetime.now(timezone.utc)
-    freshness_minutes = (now_utc - latest_success_time.to_pydatetime()).total_seconds() / 60
+    freshness_minutes = (now_utc - latest_success_time_utc.to_pydatetime()).total_seconds() / 60
 else:
-    latest_success_time = None
     freshness_minutes = None
 
 
@@ -763,7 +810,7 @@ st.markdown(
     <div class="pill-row">
         {fresh_html}
         <div class="pill {status_pill_cls}"><span class="pill-dot"></span>Last run: {last_status}</div>
-        <div class="pill pill-muted"><span class="pill-dot"></span>Latest candle: {latest_candle_time.strftime("%Y-%m-%d %H:%M")} UTC</div>
+        <div class="pill pill-muted"><span class="pill-dot"></span>Latest candle: {latest_candle_time.strftime("%Y-%m-%d %H:%M")} ({LOCAL_TZ_LABEL})</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -947,11 +994,53 @@ else:
         hide_index=True,
         column_config={
             "symbol": st.column_config.TextColumn("Coin"),
-            "open_hour": st.column_config.DatetimeColumn("Hour (UTC)", format="YYYY-MM-DD HH:mm"),
+            "open_hour": st.column_config.DatetimeColumn(f"Hour ({LOCAL_TZ_LABEL})", format="YYYY-MM-DD HH:mm"),
             "close_price": st.column_config.NumberColumn("Close", format="$%.4f"),
             "volume": st.column_config.NumberColumn("Volume", format="%.2f"),
             "avg_volume_7d": st.column_config.NumberColumn("Avg Vol (7d)", format="%.2f"),
             "pct_change_24h": st.column_config.NumberColumn("24h %", format="%.2f%%"),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Recent alerts
+# ---------------------------------------------------------------------------
+st.markdown('<div class="section-head">Recent Alerts</div>', unsafe_allow_html=True)
+
+if alerts_df.empty:
+    st.info("No alerts have been recorded yet.")
+else:
+    alert_view = alerts_df[
+        [
+            "created_at",
+            "rule_name",
+            "symbol",
+            "severity",
+            "event_time",
+            "message",
+            "sent_to_webhook",
+        ]
+    ].copy()
+
+    st.dataframe(
+        alert_view,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "created_at": st.column_config.DatetimeColumn(
+                f"Created ({LOCAL_TZ_LABEL})",
+                format="YYYY-MM-DD HH:mm",
+            ),
+            "rule_name": st.column_config.TextColumn("Rule"),
+            "symbol": st.column_config.TextColumn("Coin"),
+            "severity": st.column_config.TextColumn("Severity"),
+            "event_time": st.column_config.DatetimeColumn(
+                f"Event Time ({LOCAL_TZ_LABEL})",
+                format="YYYY-MM-DD HH:mm",
+            ),
+            "message": st.column_config.TextColumn("Message"),
+            "sent_to_webhook": st.column_config.CheckboxColumn("Webhook Sent"),
         },
     )
 
@@ -971,8 +1060,8 @@ with st.expander("⚙️ Pipeline run history", expanded=False):
         column_config={
             "pipeline_name": st.column_config.TextColumn("Pipeline"),
             "run_status": st.column_config.TextColumn("Status"),
-            "started_at": st.column_config.DatetimeColumn("Started", format="YYYY-MM-DD HH:mm"),
-            "finished_at": st.column_config.DatetimeColumn("Finished", format="YYYY-MM-DD HH:mm"),
+            "started_at": st.column_config.DatetimeColumn(f"Started ({LOCAL_TZ_LABEL})", format="YYYY-MM-DD HH:mm"),
+            "finished_at": st.column_config.DatetimeColumn(f"Finished ({LOCAL_TZ_LABEL})", format="YYYY-MM-DD HH:mm"),
             "duration_seconds": st.column_config.NumberColumn("Duration (s)", format="%.1f"),
             "rows_inserted": st.column_config.NumberColumn("Inserted"),
             "rows_skipped": st.column_config.NumberColumn("Skipped"),

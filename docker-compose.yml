@@ -18,6 +18,7 @@ x-airflow-common: &airflow-common
     - ./plugins:/opt/airflow/plugins
     - ./ingestion:/opt/airflow/ingestion
     - ./dbt:/opt/airflow/dbt
+    - ./alerting:/opt/airflow/alerting
   user: "${AIRFLOW_UID}:0"
   depends_on:
     postgres:
